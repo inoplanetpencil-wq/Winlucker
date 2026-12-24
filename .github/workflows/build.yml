@@ -1,0 +1,51 @@
+name: build exe
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Название приложения"
+        default: "MyApp"
+        required: true
+      noconsole:
+        description: "Без окна cmd"
+        type: boolean
+        default: true
+      admin:
+        description: "Запуск от администратора"
+        type: boolean
+        default: false
+      libs:
+        description: "Библиотеки pip через пробел"
+        required: false
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: build
+        shell: python
+        env:
+          NAME: ${{ inputs.name }}
+          NOCONSOLE: ${{ inputs.noconsole }}
+          ADMIN: ${{ inputs.admin }}
+          LIBS: ${{ inputs.libs }}
+        run: |
+          import os, subprocess, sys
+          e = os.environ
+          pip = [sys.executable, "-m", "pip", "install", "pyinstaller", "pillow"]
+          subprocess.run(pip + e["LIBS"].split(), check=True)
+          a = [sys.executable, "-m", "PyInstaller", "--onefile", "--name", e["NAME"]]
+          if e["NOCONSOLE"] == "true":
+              a.append("--noconsole")
+          if e["ADMIN"] == "true":
+              a.append("--uac-admin")
+          if os.path.exists("icon.png"):
+              a += ["--icon", "icon.png"]
+          subprocess.run(a + ["main.py"], check=True)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: dist/*.exe
